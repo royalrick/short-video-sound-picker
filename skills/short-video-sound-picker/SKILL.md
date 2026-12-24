@@ -7,6 +7,8 @@ description: 从本地 WAV 库挑选短视频 BGM、情绪音效、动效、转�
 
 从用户提供的音频中选择。脚本仅依赖 Python 3.9 及以上版本的标准库。路径均相对本文件所在的 Skill 根目录。执行时切换到该目录，或将脚本路径解析为绝对路径。
 
+[配套精选音频](assets/audio/README.md) 仅用于学习和交流，禁止用于任何商业行为。商业项目请排除这批录音，仅从用户另行提供且授权涵盖该用途的音频中选择。不要将代码的 MIT 许可当作音频授权。
+
 ## 找到声音库
 
 用 [检索脚本](scripts/search.py) 读取索引，每次只取少量候选。优先使用用户指定的 `--library`，其次是环境变量 `SOUND_PICKER_LIBRARY`，默认读取 [随包音频目录](assets/audio/) 中的 `audio-catalog.json`。目录中的 `preview.html` 可离线试听。

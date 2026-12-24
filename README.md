@@ -1,95 +1,67 @@
 # Short Video Sound Picker
 
-从自己的 WAV 库里找短视频配乐和音效。输入「轻转场、口播密集、0.6 秒以内」，得到可用文件和建议放置位置。可以在命令行检索、在浏览器离线试听，也可以交给 AI 剪辑助手。
+从已有 WAV 里按画面动作、对白密度和时长选音，返回文件路径和对齐建议。支持离线试听、波形跳转和收藏。
 
-**Python 3.9+ · 仅标准库 · 本地运行 · MIT**
+An offline Agent Skill for Claude Code and OpenAI Codex. Index your own WAV files, browse waveforms, and search by editing intent. Includes 153 tagging presets and no audio recordings. Python 3.9+ with the standard library.
 
-An offline WAV catalog, browser and AI skill for short video editors. Search your own audio by scene, duration and voice-over density. Includes 153 Chinese tagging presets. No audio files, API keys or third-party dependencies are required to explore the presets.
+## 安装同一份 Skill
 
-## 先试一次搜索
+可独立复制的目录为 [skills/short-video-sound-picker](skills/short-video-sound-picker/)。仓库顶层的说明、许可和测试留在仓库中。
+
+```text
+skills/short-video-sound-picker/
+├── SKILL.md
+├── scripts/
+│   ├── build.py
+│   └── search.py
+├── references/
+│   ├── library.md
+│   └── search.md
+└── assets/
+    ├── audio/
+    ├── player.html
+    └── presets.json
+```
+
+将整个 `short-video-sound-picker` 文件夹复制到对应的技能目录。保留文件夹名称，确认目标目录没有要保留的旧库。
+
+| 客户端 | 当前项目内 | 个人目录 |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/short-video-sound-picker/` | `~/.claude/skills/short-video-sound-picker/` |
+| [OpenAI Codex](https://learn.chatgpt.com/docs/build-skills) | `.agents/skills/short-video-sound-picker/` | `~/.agents/skills/short-video-sound-picker/` |
+
+[Agent Skills 规范](https://agentskills.io/specification) 定义了通用的目录、元数据和资源引用方式。本项目只使用通用字段 `name` 和 `description`。音频在本项目中约定存放于 `assets/audio/`。如果两端需要共用一份大型库，也可通过 `SOUND_PICKER_LIBRARY` 指向同一外部目录。
+
+## 无音频也能试用
 
 ```sh
 git clone https://github.com/royalrick/short-video-sound-picker.git
-cd short-video-sound-picker
+cd short-video-sound-picker/skills/short-video-sound-picker
 python3 scripts/search.py --presets -q 轻转场 --speech dense --limit 1
 ```
 
-首选模板是 **T01 利落短扫**，适合用在知识口播里快速划走一张卡片。仓库提供 153 个选音模板，覆盖配乐、情绪、动效、转场、提示、重音与节奏、生活拟音、环境氛围 8 类。模板只包含标签和使用建议，**不含音乐、音效或下载地址**。
+首选为 T01「利落短扫」。[153 个标签模板](skills/short-video-sound-picker/assets/presets.json) 覆盖配乐、情绪、动效、转场、提示、重音与节奏、生活拟音和环境氛围。模板检索返回选音方向。实际文件检索需要本地音频和索引。
 
-## 建立自己的声音库
+## 接入自己的 WAV
 
-选一个已有的本地目录。下面以仓库外的 `../my-audio` 为例。建库器递归扫描扩展名为 `.wav` 的文件，保留音频原件。
+把有权使用的 WAV 放在安装后的 `assets/audio/` 中。可选用 `bgm/`、`sfx/` 和 `ambience/` 子目录。根据 [建库说明](skills/short-video-sound-picker/references/library.md) 添加 `labels.json`，即可使用模板里的场景和口播密度标签。已有兼容索引时直接运行校验和检索。
 
-```text
-my-audio/
-  bgm/
-    warm.wav
-  sfx/
-    slide.wav
-  ambience/
-    rain.wav
-  labels.json       可选
-```
-
-可以先不填标签，直接运行下面的命令。建库器会测时长、起音、尾音和最响位置，按文件名、文件夹检索。一级目录名含 `bgm` 或「配乐」时归入音乐，名为 `ambience`、`ambient` 或含「环境」时归入环境声，其余默认为音效。
+在包含 `SKILL.md` 的目录运行以下命令。
 
 ```sh
-python3 scripts/build.py --library ../my-audio
-python3 scripts/search.py --library ../my-audio --verify
-python3 scripts/search.py --library ../my-audio --kind sfx --max-seconds 1
+python3 scripts/build.py
+python3 scripts/search.py --verify
+python3 scripts/search.py --kind sfx --max-seconds 1 --at 3.2
 ```
 
-- 打开音频目录中的 **preview.html**，点波形试听，按场景筛选，点心形收藏。收藏保存在当前浏览器中。
-- **audio-catalog.json** 使用相对路径，与音频一起移动后仍可用。已存在兼容索引时直接检索即可。
-- 支持 RIFF/WAVE 整数 PCM，包括 8、16、24、32 位及相应的扩展格式。跳过隐藏文件、符号链接、空白或不支持的音频。同内容文件按 SHA-256 去重，保留相对路径排序靠前的一条。检查输出的 `skipped` 和 `unused_labels`。
+打开 `assets/audio/preview.html` 离线试听。程序读取 `assets/audio/audio-catalog.json`，筛选后默认输出至多三条 JSON 候选。详见 [参数和落点](skills/short-video-sound-picker/references/search.md)。两个脚本都支持 `--library "/path/to/sounds"`。更新标签或音频后，备份需要保留的旧索引和试听页，再用 `scripts/build.py --force` 重建。
 
-## 给 AI 提供编辑判断
+可以直接向助手提出这样的剪辑需求。
 
-场景和口播适配度由你标注，工具不会根据响度猜测情绪。用 [模板目录](assets/presets.json) 中的编号为自己的文件指定一组标签。键名使用相对路径和正斜线。下面的例子对应上面的三个文件。
+> 请从我的本地声音库里，为这段讲解挑一段配乐。第 3.2 秒卡片滑走，配一个 0.6 秒以内的轻转场。给出文件路径、时间线入点和选用理由。没试听过的条目标为候选。
 
-```json
-{
-  "bgm/warm.wav": {"preset": "BGM04", "name": "温暖吉他"},
-  "sfx/slide.wav": {"preset": "T01", "tip": "把重音对准两张卡片交替的一帧"},
-  "ambience/rain.wav": {"preset": "AMB07", "tags": ["雨天", "窗边"]}
-}
-```
+## 测试和许可
 
-保存为音频目录下的 `labels.json`。同名字段会覆盖模板，列表字段会整体替换。也可自行填写 `kind`、`category`、`group`、`scenes`、`tags`、`speech_fit`、`priority` 和 `tip`。文件 ID 由内容生成，同一个模板可以对应多份音频。
+在仓库根目录运行 `python3 -m unittest discover -s tests -v`。设置环境变量 `PICKER_TEST_WAV` 为一个本地非静音 PCM WAV 路径后，可额外测试真实音频的建库和去重。测试使用临时副本。
 
-更新标签或音频后重新建库。`--force` 会替换 **audio-catalog.json** 和 **preview.html**，先备份手工编辑的旧索引。
-
-```sh
-python3 scripts/build.py --library ../my-audio --force
-python3 scripts/search.py --library ../my-audio --category 转场 --speech dense --max-seconds 0.6 --at 3.2
-python3 scripts/search.py --library ../my-audio --kind bgm --min-active 30 --scene 口播
-```
-
-| 参数 | 选择规则 |
-| --- | --- |
-| `--presets` | 只查模板，结果不含本地文件或实测时间 |
-| `--kind` | `bgm` 配乐、`sfx` 音效、`ambience` 环境 |
-| `--speech` | `dense` 只选密集口播适用项，`light` 也接受稀疏口播，默认不限。未标注项只参与不限条件查询 |
-| `-q`、`--scene`、`--category` | 多个检索词放在一对引号里，用空格分隔，每个词都须命中。场景和分类支持部分名称 |
-| `--max-seconds`、`--min-active` | 文件总时长上限、起音到尾音的最小跨度，单位为秒。跨度含内部停顿 |
-| `--at` | 画面事件的时间。单次音效按起音或最响的约 5 毫秒窗口试对齐 |
-| `--limit`、`--top`、`--id`、`--detail` | 默认最多 3 条，可限定常用、按实际文件编号查询或返回完整记录 |
-| `--verified-only` | 只匹配本地标为 `rights: verified` 的素材。默认为 `unverified`，需自行核验使用范围 |
-
-## 接入剪辑助手
-
-让助手读取 [SKILL.md](SKILL.md)，并传入素材库路径。也可将 `SOUND_PICKER_LIBRARY` 设为音频目录。脚本优先使用显式的 `--library` 参数。
-
-> 在我的本地声音库里，为这段解说挑一条配乐和两个关键提示音。给出真实文件路径、对应台词和落点。没有合适素材时保留原声。
-
-脚本标准输出为 JSON。用 `root` 拼接每条 `results[].path` 定位 WAV。若 `matched` 为 0，检查过滤条件和 `errors`。核对 `alignment_preview.timeline_in_s`（时间线开始）及 `source_in_s`（素材内部起点）。例如目标时间为 3.2 秒，重音在文件内 0.112 秒时，可从 3.088 秒开始放置。请试听后微调。
-
-## 测试与许可
-
-```sh
-python3 -m unittest discover -s tests -v
-```
-
-如需实测建库，可将环境变量 `PICKER_TEST_WAV` 设为一个本地非静音 PCM WAV 路径后再运行测试。测试使用临时副本。
-
-[MIT](LICENSE) 许可覆盖本仓库提供的代码、文档和模板。音频由使用者自行提供。生成的索引和试听页包含本地文件名、标签和相对路径，请保留在自己的素材目录。
+[MIT](LICENSE) 许可覆盖仓库中的代码、文档和模板。公开仓库只保留空的音频目录。音频、标签和生成的索引留在本地。向其他项目复制含音频的 Skill 后，提交前请检查目标项目的忽略规则与使用授权。

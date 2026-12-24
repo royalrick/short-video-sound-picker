@@ -10,6 +10,14 @@ import sys
 from pathlib import Path
 
 
+def default_library():
+    """Resolve independently of the calling project and the host agent."""
+    configured = os.environ.get("SOUND_PICKER_LIBRARY")
+    if configured:
+        return Path(configured).expanduser()
+    return Path(__file__).resolve().parents[1] / "assets" / "audio"
+
+
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
 
@@ -113,9 +121,7 @@ def main():
     ap.add_argument(
         "--library",
         type=Path,
-        default=Path(
-            os.environ.get("SOUND_PICKER_LIBRARY", Path(__file__).resolve().parents[2])
-        ),
+        default=default_library(),
         help="含 audio-catalog.json 的素材库根目录",
     )
     ap.add_argument(
@@ -192,7 +198,17 @@ def main():
         )
         return 0
     root = args.library.expanduser().resolve()
-    catalog = json.loads((root / "audio-catalog.json").read_text(encoding="utf-8"))
+    index = root / "audio-catalog.json"
+    if not index.is_file():
+        emit(
+            {
+                "error": "missing_catalog",
+                "library": str(root),
+                "hint": "将可用的 WAV 放入 assets/audio 后运行 scripts/build.py，或使用 --library 指定索引目录。只查标签模板可加 --presets。",
+            }
+        )
+        return 2
+    catalog = json.loads(index.read_text(encoding="utf-8"))
     if catalog.get("schema") != "short-video-audio/v1":
         raise ValueError("索引格式不支持")
     assets = catalog["assets"]

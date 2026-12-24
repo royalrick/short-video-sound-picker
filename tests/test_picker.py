@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / "skills" / "short-video-sound-picker"
 
 
 def cli(*args, script="search", status=0):
@@ -157,3 +157,68 @@ class LocalIndex(unittest.TestCase):
             labels["fixture.wav"]["tip"],
             (self.root / "preview.html").read_text(encoding="utf-8"),
         )
+
+
+class PortableSkill(unittest.TestCase):
+    def test_skill_folder_and_internal_references(self):
+        import re
+
+        entry = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(entry.splitlines()[1], "name: " + ROOT.name)
+        self.assertTrue(entry.splitlines()[2].startswith("description: "))
+        self.assertFalse((ROOT / "agents").exists())
+        for path in re.findall(r"\]\(([^)]+)\)", entry):
+            dest = (ROOT / path).resolve()
+            self.assertIn(ROOT.resolve(), dest.parents)
+            self.assertTrue(dest.exists(), path)
+
+    def test_copy_looks_inside_own_assets_from_unrelated_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            pkg = here / "project" / ".claude" / "skills" / ROOT.name
+            shutil.copytree(
+                ROOT, pkg, ignore=shutil.ignore_patterns("audio", "__pycache__")
+            )
+            lib = pkg / "assets" / "audio"
+            lib.mkdir()
+            env = {**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+            env.pop("SOUND_PICKER_LIBRARY", None)
+
+            def run(command, status=0):
+                p = subprocess.run(
+                    [sys.executable, *command],
+                    cwd=here,
+                    env=env,
+                    text=True,
+                    encoding="utf-8",
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(p.returncode, status, (p.stdout, p.stderr))
+                return json.loads(p.stdout)
+
+            search = pkg / "scripts" / "search.py"
+            self.assertEqual(run([search, "--presets", "--id", "T01"])["matched"], 1)
+            data = run([search], status=2)
+            self.assertEqual(data["error"], "missing_catalog")
+            self.assertEqual(Path(data["library"]), lib.resolve())
+            sample = env.get("PICKER_TEST_WAV")
+            if sample:
+                shutil.copyfile(sample, lib / "example.wav")
+                (lib / "labels.json").write_text(
+                    json.dumps(
+                        {
+                            "example.wav": {
+                                "preset": "T01",
+                                "id": "CLIP01",
+                                "alt_preview_s": 0.01,
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertEqual(run([pkg / "scripts" / "build.py"])["count"], 1)
+                item = run([search, "--id", "CLIP01", "--detail"])["results"][0]
+                self.assertEqual(item["alt_preview_s"], 0.01)
+                self.assertEqual(item["category"], "转场音效")
+                self.assertEqual(run([search, "--verify"])["ok"], 1)

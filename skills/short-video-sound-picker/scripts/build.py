@@ -5,13 +5,14 @@ import argparse
 import json
 import math
 import os
+import re
 import struct
 import sys
 import tempfile
 from array import array
 from pathlib import Path
 
-from search import emit, sha256
+from search import default_library, emit, sha256
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 KINDS = {"bgm": "BGM 背景音乐", "sfx": "音效", "ambience": "环境氛围"}
@@ -134,7 +135,7 @@ def metadata(relative, label, presets, digest):
     if kind not in KINDS:
         raise ValueError("invalid kind")
     record = {
-        "id": "W" + digest[:10].upper(),
+        "id": label.get("id", "W" + digest[:10].upper()),
         "path": relative,
         "source": relative,
         "sha256": digest,
@@ -152,6 +153,10 @@ def metadata(relative, label, presets, digest):
         "anchor": m.get("anchor", "onset") if kind == "sfx" else "bed",
         "alt_preview_s": None,
     }
+    if not isinstance(record["id"], str) or not re.fullmatch(
+        r"[A-Z0-9][A-Z0-9_-]{0,63}", record["id"]
+    ):
+        raise ValueError(f"invalid id for {relative}")
     for k in ("name", "category", "group", "tip"):
         if not isinstance(record[k], str):
             raise TypeError(f"invalid {k}")
@@ -188,7 +193,7 @@ def render(records, waves):
             wave=bars,
             cat=r["category"],
             top=r["priority"],
-            at=0,
+            at=r["alt_preview_s"] or 0,
             **{
                 k: r[k]
                 for k in (
@@ -278,8 +283,13 @@ def build(root, force=False):
             skipped.append([relative, str(e) or "invalid WAV"])
             continue
         entry = metadata(relative, labels.get(relative, {}), presets, digest)
+        alt = labels.get(relative, {}).get("alt_preview_s")
+        if alt is not None:
+            if type(alt) not in (int, float) or not 0 <= alt < measured["duration_s"]:
+                raise ValueError(f"invalid alt_preview_s for {relative}")
+            entry["alt_preview_s"] = alt
         if entry["id"] in used:
-            raise ValueError("short ID collision")
+            raise ValueError(f"duplicate ID for {relative}")
         used.add(entry["id"])
         records.append({**entry, **measured})
         waves.append(bars)
@@ -308,7 +318,12 @@ def build(root, force=False):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--library", required=True, type=Path)
+    ap.add_argument(
+        "--library",
+        type=Path,
+        default=default_library(),
+        help="默认使用 Skill 内的 assets/audio 目录",
+    )
     ap.add_argument(
         "--force",
         action="store_true",

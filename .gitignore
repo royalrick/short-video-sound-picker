@@ -22,3 +22,7 @@ __pycache__/
 .env*
 .DS_Store
 .ruff_cache/
+
+# The public Skill only carries an empty slot. Audio and its metadata stay local.
+/skills/short-video-sound-picker/assets/audio/*
+!/skills/short-video-sound-picker/assets/audio/.gitkeep

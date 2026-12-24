@@ -1,0 +1,24 @@
+# Local libraries and derived data
+*.wav
+*.WAV
+*.mp3
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.aif*
+*.mp4
+*.mov
+*.zip
+*.csv
+audio-catalog.json
+labels.json
+preview.html
+library/
+# Local tooling
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+.DS_Store
+.ruff_cache/
